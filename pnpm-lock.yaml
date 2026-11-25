@@ -177,10 +177,10 @@ importers:
         specifier: ^3.0.0
         version: 3.3.0(vue@3.5.34(typescript@5.9.3))
       '@rspack/cli':
-        specifier: ^2.2.2
-        version: 2.2.2(@rspack/core@2.3.4(@swc/helpers@0.5.24))(@rspack/dev-server@2.2.1(@rspack/core@2.3.4(@swc/helpers@0.5.24)))
+        specifier: ^2.3.0
+        version: 2.3.5(@rspack/core@2.3.4(@swc/helpers@0.5.24))(@rspack/dev-server@2.2.1(@rspack/core@2.3.4(@swc/helpers@0.5.24)))
       '@rspack/core':
-        specifier: ^2.2.2
+        specifier: ^2.3.0
         version: 2.3.4(@swc/helpers@0.5.24)
       '@rspack/dev-server':
         specifier: ^2.2.1
@@ -477,11 +477,11 @@ packages:
   '@rspack/binding@2.3.4':
     resolution: {integrity: sha512-wSOT16LVITL/IKeIiLXgN5Q5jZIDqnQ7Gmk+wzKOSZ6OHYNfEBXAKhSJuYtCBq8ovJuGl8cJjdqatAlHE5XKIA==}
 
-  '@rspack/cli@2.2.2':
-    resolution: {integrity: sha512-4fViBJqInw3v43sbgJv1NVVXs0IbjzGFg76jbVECUcbJuO/L104Fwa0wrYQrGI6Fb922sq7zFR0C0XbssUOUtA==}
+  '@rspack/cli@2.3.5':
+    resolution: {integrity: sha512-Bhsr8UASVLED7eaib2pdcPrsHUVBommKkn+EdhowkLveTROujzF4rXTG4htXhuB0vH10GPDFvO72Q0UR/f9Nog==}
     hasBin: true
     peerDependencies:
-      '@rspack/core': ^2.0.0-0
+      '@rspack/core': ^2.3.0-0
       '@rspack/dev-server': ^2.0.0-0
     peerDependenciesMeta:
       '@rspack/dev-server':
@@ -2129,7 +2129,7 @@ snapshots:
       '@rspack/binding-win32-ia32-msvc': 2.3.4
       '@rspack/binding-win32-x64-msvc': 2.3.4
 
-  '@rspack/cli@2.2.2(@rspack/core@2.3.4(@swc/helpers@0.5.24))(@rspack/dev-server@2.2.1(@rspack/core@2.3.4(@swc/helpers@0.5.24)))':
+  '@rspack/cli@2.3.5(@rspack/core@2.3.4(@swc/helpers@0.5.24))(@rspack/dev-server@2.2.1(@rspack/core@2.3.4(@swc/helpers@0.5.24)))':
     dependencies:
       '@rspack/core': 2.3.4(@swc/helpers@0.5.24)
     optionalDependencies:
