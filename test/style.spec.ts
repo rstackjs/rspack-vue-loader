@@ -17,6 +17,18 @@ const builtinCssOptions = {
   },
 }
 
+function readEmittedCss(stats: Awaited<ReturnType<typeof bundle>>['stats']) {
+  const cssAssets = (stats.toJson({ assets: true }).assets ?? []).filter(
+    (asset) => asset.name.endsWith('.css')
+  )
+  expect(cssAssets.length).toBeGreaterThan(0)
+  return normalizeNewline(
+    cssAssets
+      .map((asset) => mfs.readFileSync(`/${asset.name}`).toString())
+      .join('\n')
+  )
+}
+
 test('built-in CSS supports normal and scoped styles', async () => {
   const { stats } = await bundle({
     ...builtinCssOptions,
@@ -254,6 +266,132 @@ test('built-in CSS requires experimentalInlineMatchResource', async () => {
   )
 })
 
+test('built-in CSS supports scoped and module styles in production with module concatenation', async () => {
+  const { componentModule: scopedModule, stats: scopedStats } =
+    await mockBundleAndRun({
+      ...builtinCssOptions,
+      mode: 'production',
+      optimization: {
+        concatenateModules: true,
+      },
+      entry: 'scoped-css.vue',
+    })
+
+  expect(scopedModule.__scopeId).toMatch(/^data-v-[0-9a-f]{8}$/)
+  const scopedCss = readEmittedCss(scopedStats)
+  expect(scopedCss).toContain(`.test[${scopedModule.__scopeId}]`)
+  expect(scopedCss).toContain(`h1[${scopedModule.__scopeId}]`)
+
+  const {
+    instance,
+    componentModule: cssModuleComponent,
+    stats,
+  } = await mockBundleAndRun({
+    ...builtinCssOptions,
+    mode: 'production',
+    optimization: {
+      concatenateModules: true,
+    },
+    entry: 'css-modules.vue',
+  })
+
+  expect(typeof instance.style.red).toBe('string')
+  expect(instance.style.red).not.toBe('red')
+  expect(instance.style.red).not.toContain('__RSPACK_PLUGIN_CSS_MODULE_ID__')
+  expect(typeof instance.$style.red).toBe('string')
+  expect(instance.$style.red).not.toBe('red')
+  expect(instance.$style.red).not.toContain('__RSPACK_PLUGIN_CSS_MODULE_ID__')
+  expect(cssModuleComponent.__scopeId).toMatch(/^data-v-[0-9a-f]{8}$/)
+
+  const css = readEmittedCss(stats)
+  const escapedNamed = cssesc(instance.style.red, { isIdentifier: true })
+  const escapedScoped = cssesc(instance.$style.red, { isIdentifier: true })
+  expect(css).toContain(`.${escapedNamed}`)
+  expect(css).toContain(`.${escapedScoped}[${cssModuleComponent.__scopeId}]`)
+})
+
+test('built-in CSS supports CSS modules with exportsOnly in production concatenation', async () => {
+  const { instance, stats } = await mockBundleAndRun({
+    ...builtinCssOptions,
+    mode: 'production',
+    optimization: {
+      concatenateModules: true,
+      minimize: false,
+    },
+    entry: 'css-modules.vue',
+    modify: (config: any) => {
+      const cssRule = config.module.rules.find(
+        (r: any) => r.test instanceof RegExp && r.test.test('.css')
+      )
+      const moduleRule = cssRule.oneOf.find((r: any) => !r.resourceQuery)
+      moduleRule.generator = {
+        exportsOnly: true,
+        esModule: true,
+      }
+    },
+  })
+
+  expect(typeof instance.style.red).toBe('string')
+  expect(instance.style.red).not.toBe('red')
+  expect(instance.style.red).not.toContain('__RSPACK_PLUGIN_CSS_MODULE_ID__')
+  expect(typeof instance.$style.red).toBe('string')
+  expect(instance.$style.red).not.toBe('red')
+  expect(instance.$style.red).not.toContain('__RSPACK_PLUGIN_CSS_MODULE_ID__')
+
+  const cssAssets = (stats.toJson({ assets: true }).assets ?? []).filter(
+    (asset) => asset.name.endsWith('.css')
+  )
+  expect(cssAssets).toHaveLength(0)
+})
+
+test('built-in CSS supports external style src for normal, scoped, and module styles', async () => {
+  const { stats } = await bundle({
+    ...builtinCssOptions,
+    entry: 'style-import.vue',
+  })
+
+  const css = readEmittedCss(stats)
+  expect(css).toMatch(/h1\s*\{\s*color:\s*red;?\s*\}/)
+  expect(css).toContain(`h1[data-v-${genId('style-import.vue')}]`)
+  expect(css).toContain('color: green')
+
+  const { instance, stats: moduleStats } = await mockBundleAndRun({
+    ...builtinCssOptions,
+    entry: 'style-import-module.vue',
+  })
+
+  expect(typeof instance.$style.red).toBe('string')
+  expect(instance.$style.red).not.toBe('red')
+  expect(typeof instance.named.red).toBe('string')
+  expect(instance.named.red).not.toBe('red')
+  expect(instance.$el.className).toContain(instance.$style.red)
+  expect(instance.$el.className).toContain(instance.named.red)
+
+  const moduleCss = readEmittedCss(moduleStats)
+  const escapedDefault = cssesc(instance.$style.red, { isIdentifier: true })
+  const escapedNamed = cssesc(instance.named.red, { isIdentifier: true })
+  expect(moduleCss).toContain(`.${escapedDefault}`)
+  expect(moduleCss).toContain(
+    `.${escapedNamed}[data-v-${genId('style-import-module.vue')}]`
+  )
+})
+
+test('built-in CSS supports v-bind() in CSS', async () => {
+  const { window, instance, stats } = await mockBundleAndRun({
+    ...builtinCssOptions,
+    entry: 'style-v-bind.vue',
+  })
+
+  const shortId = genId('style-v-bind.vue')
+  const css = readEmittedCss(stats)
+  expect(css).toContain(`color: var(--${shortId}-color)`)
+  expect(css).toContain(`font-size: var(--${shortId}-font\\.size)`)
+
+  const computedStyle = window.getComputedStyle(instance.$el)
+  expect(computedStyle.getPropertyValue(`--${shortId}-color`)).toBe('red')
+  expect(computedStyle.getPropertyValue(`--${shortId}-font.size`)).toBe('2em')
+})
+
 test('built-in CSS requires Rspack >= 2.3.5 for inline and module styles', () => {
   const runPitch = (
     resourceQuery: string,
@@ -315,6 +453,22 @@ test('built-in CSS requires Rspack >= 2.3.5 for inline and module styles', () =>
   )
   expect(supportedModule.result).toBeUndefined()
   expect(supportedModule.emitError).not.toHaveBeenCalled()
+
+  const scopedBelowMin = runPitch(
+    '?vue&type=style&scoped=true&lang=css',
+    'css/auto',
+    '2.3.4'
+  )
+  expect(scopedBelowMin.result).toBeUndefined()
+  expect(scopedBelowMin.emitError).not.toHaveBeenCalled()
+
+  const plainBelowMin = runPitch(
+    '?vue&type=style&lang=css',
+    'css/auto',
+    '1.7.12'
+  )
+  expect(plainBelowMin.result).toBeUndefined()
+  expect(plainBelowMin.emitError).not.toHaveBeenCalled()
 })
 
 test('scoped style', async () => {
