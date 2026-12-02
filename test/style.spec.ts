@@ -254,7 +254,7 @@ test('built-in CSS requires experimentalInlineMatchResource', async () => {
   )
 })
 
-test('built-in CSS requires Rspack >= 2.3.0 for inline and module styles', () => {
+test('built-in CSS requires Rspack >= 2.3.5 for inline and module styles', () => {
   const runPitch = (
     resourceQuery: string,
     type: string,
@@ -285,33 +285,33 @@ test('built-in CSS requires Rspack >= 2.3.0 for inline and module styles', () =>
   const belowMinModule = runPitch(
     '?vue&type=style&module=true&lang=css',
     'css/module',
-    '2.2.99'
+    '2.3.4'
   )
   expect(belowMinModule.result).toBe('')
   expect(belowMinModule.emitError).toHaveBeenCalledWith(
     expect.objectContaining({
       message:
-        '`inline` or `module` requires Rspack >= 2.3.0 when using native CSS modules',
+        '`inline` or `module` requires Rspack >= 2.3.5 when using native CSS modules',
     })
   )
 
   const prereleaseInline = runPitch(
     '?vue&type=style&inline&lang=css',
     'css/auto',
-    '2.3.0-beta.0'
+    '2.3.5-beta.0'
   )
   expect(prereleaseInline.result).toBe('')
   expect(prereleaseInline.emitError).toHaveBeenCalledWith(
     expect.objectContaining({
       message:
-        '`inline` or `module` requires Rspack >= 2.3.0 when using native CSS modules',
+        '`inline` or `module` requires Rspack >= 2.3.5 when using native CSS modules',
     })
   )
 
   const supportedModule = runPitch(
     '?vue&type=style&module=true&lang=css',
     'css/module',
-    '2.3.0'
+    '2.3.5'
   )
   expect(supportedModule.result).toBeUndefined()
   expect(supportedModule.emitError).not.toHaveBeenCalled()

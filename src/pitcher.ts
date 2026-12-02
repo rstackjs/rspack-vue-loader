@@ -83,11 +83,11 @@ export const pitch = function () {
         if (
           !rspackVersion ||
           !valid(rspackVersion) ||
-          !gte(rspackVersion, '2.3.0')
+          !gte(rspackVersion, '2.3.5')
         ) {
           context.emitError(
             new Error(
-              '`inline` or `module` requires Rspack >= 2.3.0 when using native CSS modules'
+              '`inline` or `module` requires Rspack >= 2.3.5 when using native CSS modules'
             )
           )
           return ''
