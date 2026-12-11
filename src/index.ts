@@ -82,6 +82,9 @@ export interface VueLoaderOptions {
       ) => string)
   appendExtension?: boolean
   enableTsInTemplate?: boolean
+  /**
+   * @deprecated Inline matchResource is always enabled.
+   */
   experimentalInlineMatchResource?: boolean
 
   isServerBuild?: boolean
@@ -115,6 +118,7 @@ export default function loader(
   if (
     !errorEmitted &&
     !(loaderContext as any)['thread-loader'] &&
+    !(loaderContext as any).parallel &&
     !(loaderContext as any)[VueLoaderPlugin.NS]
   ) {
     loaderContext.emitError(
@@ -141,9 +145,6 @@ export default function loader(
   const rawQuery = _resourceQuery.slice(1)
   const incomingQuery = qs.parse(rawQuery)
   const options = (getOptions(loaderContext) || {}) as VueLoaderOptions
-  const enableInlineMatchResource = Boolean(
-    options.experimentalInlineMatchResource
-  )
 
   const isServer = options.isServerBuild ?? target === 'node'
   const isProduction =
@@ -228,15 +229,9 @@ export default function loader(
       script && !scriptSetup && script.src && 'external',
     ])
 
-    let scriptRequest: string
-
-    if (enableInlineMatchResource) {
-      scriptRequest = stringifyRequest(
-        genMatchResource(this, src, query, lang || 'js')
-      )
-    } else {
-      scriptRequest = stringifyRequest(src + query)
-    }
+    const scriptRequest = stringifyRequest(
+      genMatchResource(this, src, query, lang || 'js')
+    )
 
     scriptImport =
       `import script from ${scriptRequest}\n` +
@@ -262,18 +257,12 @@ export default function loader(
       descriptor.template.src && 'external',
     ])
 
-    if (enableInlineMatchResource) {
-      templateRequest = stringifyRequest(
-        genMatchResource(
-          this,
-          src,
-          query,
-          options.enableTsInTemplate !== false && isTS ? 'ts' : 'js'
-        )
-      )
-    } else {
-      templateRequest = stringifyRequest(src + query)
-    }
+    const templateMatchExt =
+      descriptor.template.lang ||
+      (options.enableTsInTemplate !== false && isTS ? 'ts' : 'js')
+    templateRequest = stringifyRequest(
+      genMatchResource(this, src, query, templateMatchExt)
+    )
 
     templateImport = `import { ${renderFnName} } from ${templateRequest}`
     propsToAttach.push([renderFnName, renderFnName])
@@ -302,15 +291,10 @@ export default function loader(
           style.src && 'external',
         ])
 
-        let styleRequest
-        if (enableInlineMatchResource) {
-          const ext = style.module ? `module.${lang}` : lang
-          styleRequest = stringifyRequest(
-            genMatchResource(this, src, query, ext)
-          )
-        } else {
-          styleRequest = stringifyRequest(src + query)
-        }
+        const ext = style.module ? `module.${lang}` : lang
+        const styleRequest = stringifyRequest(
+          genMatchResource(this, src, query, ext)
+        )
 
         if (style.module) {
           if (asCustomElement) {
@@ -405,20 +389,14 @@ export default function loader(
             block.attrs.src && 'external',
           ])
 
-          let customRequest
-
-          if (enableInlineMatchResource) {
-            customRequest = stringifyRequest(
-              genMatchResource(
-                this,
-                src as string,
-                query,
-                block.attrs.lang as string
-              )
+          const customRequest = stringifyRequest(
+            genMatchResource(
+              this,
+              src as string,
+              query,
+              block.attrs.lang as string
             )
-          } else {
-            customRequest = stringifyRequest(src + query)
-          }
+          )
 
           return (
             `import block${i} from ${customRequest}\n` +

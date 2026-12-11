@@ -332,9 +332,6 @@ With Rspack 2, you can use built-in CSS processing by replacing the Vue and CSS 
 {
   test: /\.vue$/,
   loader: 'rspack-vue-loader',
-  options: {
-    experimentalInlineMatchResource: true,
-  },
 },
 {
   test: /\.css$/,
@@ -699,15 +696,9 @@ Append the language extension to the resource path seen by subsequent loaders fo
 ### experimentalInlineMatchResource
 
 - Type: `boolean`
-- Default: `false`
+- Deprecated: Inline match resources are now always enabled.
 
-Use Rspack's inline match resource syntax to match SFC blocks against language rules with virtual filenames such as `App.vue.ts` and `App.vue.css`. This is required for the [built-in CSS](#built-in-css) integration.
-
-```js
-{
-  experimentalInlineMatchResource: true,
-}
-```
+Previously opted into Rspack's inline match resource syntax to match SFC blocks against language rules with virtual filenames such as `App.vue.ts` and `App.vue.css`. This behavior is now enabled unconditionally, and setting this option has no effect.
 
 ### isServerBuild
 
