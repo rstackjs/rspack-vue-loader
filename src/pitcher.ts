@@ -82,16 +82,22 @@ export const pitch = function () {
         return ''
       }
 
-      const loaderString = [stylePostLoaderPath, ...loaders]
-        .map((loader) => {
-          return typeof loader === 'string' ? loader : loader.request
-        })
-        .join('!')
+      const loaderStrings = [stylePostLoaderPath, ...loaders].map((loader) =>
+        typeof loader === 'string' ? loader : loader.request
+      )
+      const inlineLoaderRequest = [
+        '-!',
+        [...loaderStrings, context.resource].join('!'),
+      ].join('')
       const styleRequest = stringifyRequest(
         context,
-        `${context.resourcePath}${query.lang ? `.${query.lang}` : ''}${
-          context.resourceQuery
-        }!=!-!${loaderString}!${context.resource}`
+        [
+          context.resourcePath,
+          query.lang ? `.${query.lang}` : '',
+          context.resourceQuery,
+          '!=!',
+          inlineLoaderRequest,
+        ].join('')
       )
       return `@import ${styleRequest};`
     }
@@ -157,20 +163,25 @@ function genRequest(
     return typeof loader === 'string' ? loader : loader.request
   })
   const resource = context.resourcePath + context.resourceQuery
+  const inlineLoaderRequest = [
+    '-!',
+    [...loaderStrings, resource].join('!'),
+  ].join('')
 
   if (enableInlineMatchResource) {
     return stringifyRequest(
       context,
-      `${context.resourcePath}${lang ? `.${lang}` : ''}${
-        context.resourceQuery
-      }!=!-!${[...loaderStrings, resource].join('!')}`
+      [
+        context.resourcePath,
+        lang ? `.${lang}` : '',
+        context.resourceQuery,
+        '!=!',
+        inlineLoaderRequest,
+      ].join('')
     )
   }
 
-  return stringifyRequest(
-    context,
-    '-!' + [...loaderStrings, resource].join('!')
-  )
+  return stringifyRequest(context, inlineLoaderRequest)
 }
 
 function shouldIgnoreCustomBlock(loaders: Loader[]) {
