@@ -248,22 +248,14 @@ test('experimentalInlineMatchResource preserves non-css-loader JS style loaders'
   expect(componentModule.styles[0]).toContain('color: red')
 })
 
-test('built-in CSS requires experimentalInlineMatchResource', async () => {
-  const { stats } = await bundle(
-    {
-      builtinCss: true,
-      vue: {
-        experimentalInlineMatchResource: false,
-      },
-      entry: 'basic.vue',
-    },
-    true
-  )
+test('built-in CSS works without setting experimentalInlineMatchResource', async () => {
+  const { stats } = await bundle({
+    builtinCss: true,
+    entry: 'basic.vue',
+  })
 
-  expect(stats.hasErrors()).toBe(true)
-  expect(stats.toString({ all: false, errors: true })).toContain(
-    '`experimentalInlineMatchResource` should be enabled when using native CSS modules'
-  )
+  expect(stats.hasErrors()).toBe(false)
+  expect(readEmittedCss(stats)).toContain('comp-a h2')
 })
 
 test('built-in CSS supports scoped and module styles in production with module concatenation', async () => {

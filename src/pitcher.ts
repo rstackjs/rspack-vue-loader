@@ -1,15 +1,13 @@
 import type { LoaderDefinitionFunction, LoaderContext } from '@rspack/core'
 import * as qs from 'querystring'
 import { gte, valid } from 'semver'
-import { getOptions, isNativeCSSModule, stringifyRequest } from './util'
+import { isNativeCSSModule, stringifyRequest } from './util'
 import { VueLoaderOptions } from '.'
 
 const selfPath = require.resolve('./index')
-// const templateLoaderPath = require.resolve('./templateLoader')
 const stylePostLoaderPath = require.resolve('./stylePostLoader')
 const styleInlineLoaderPath = require.resolve('./styleInlineLoader')
 
-// @types/webpack doesn't provide the typing for loaderContext.loaders...
 type Loader = LoaderContext<VueLoaderOptions>['loaders'][number]
 
 const isESLintLoader = (l: Loader) => /(\/|\\|@)eslint-loader/.test(l.path)
@@ -23,22 +21,10 @@ const pitcher: LoaderDefinitionFunction = function (code, map) {
   this.callback(null, code, map)
 }
 
-// This pitching loader is responsible for intercepting all vue block requests
-// and transform it into appropriate requests.
-export const pitch = function () {
-  const context = this as LoaderContext<VueLoaderOptions>
-  const rawLoaders = context.loaders.filter(
+function normalizeLoaders(rawLoaders: Loader[], isInlineBlock: boolean) {
+  let loaders = rawLoaders.filter(
     (l) => isNotPitcher(l) && !isStylePostLoader(l)
   )
-  let loaders = rawLoaders
-
-  // do not inject if user uses null-loader to void the type (#1239)
-  if (loaders.some(isNullLoader)) {
-    return
-  }
-
-  const query = qs.parse(context.resourceQuery.slice(1))
-  const isInlineBlock = /\.vue$/.test(context.resourcePath)
   // eslint-loader may get matched multiple times
   // if this is an inline block, since the whole file itself is being linted,
   // remove eslint-loader to avoid duplicate linting.
@@ -46,11 +32,13 @@ export const pitch = function () {
     loaders = loaders.filter((l: Loader) => !isESLintLoader(l))
   }
 
-  // Important: dedupe loaders since both the original rule
-  // and the cloned rule would match a source import request or a
-  // resourceQuery-only rule that intends to target a custom block with no lang
-  const seen = new Map()
-  loaders = loaders.filter((loader) => {
+  // Important: dedupe loaders keeping the rightmost (inline) occurrence so
+  // rules matching a lang-less matchResource (e.g. `.vue`) never move
+  // vue-loader ahead of block loaders.
+  const seen = new Set<string>()
+  const deduped: Loader[] = []
+  for (let i = loaders.length - 1; i >= 0; i--) {
+    const loader = loaders[i]
     const identifier =
       typeof loader === 'string'
         ? loader
@@ -58,26 +46,36 @@ export const pitch = function () {
           // in Vue CLI so that postcss-loaders with different options can co-exist
           loader.path + loader.query
     if (!seen.has(identifier)) {
-      seen.set(identifier, true)
-      return true
+      seen.add(identifier)
+      deduped.push(loader)
     }
-  })
+  }
+  return deduped.reverse()
+}
+
+// This pitching loader is responsible for intercepting vue block requests
+// only when loader list rewriting, ignoring, or two-hop bridging is needed.
+export const pitch = function () {
+  const context = this as LoaderContext<VueLoaderOptions>
+  const rawLoaders = context.loaders.filter(
+    (l) => isNotPitcher(l) && !isStylePostLoader(l)
+  )
+
+  // do not inject if user uses null-loader to void the type (#1239)
+  if (rawLoaders.some(isNullLoader)) {
+    return
+  }
+
+  const query = qs.parse(context.resourceQuery.slice(1))
+  const isInlineBlock = /\.vue$/.test(context.resourcePath)
+  const loaders = normalizeLoaders(rawLoaders, isInlineBlock)
+  const loadersChanged = loaders.length !== rawLoaders.length
 
   // Inject style-post-loader before css-loader for scoped CSS and trimming
-  const options = (getOptions(context) || {}) as VueLoaderOptions
   if (query.type === `style`) {
     if (isNativeCSSModule(context._module?.type)) {
       // If the current module uses native CSS, pass it through directly so
       // Rspack's built-in CSS pipeline handles parsing and exports.
-      if (!options.experimentalInlineMatchResource) {
-        context.emitError(
-          new Error(
-            '`experimentalInlineMatchResource` should be enabled when using native CSS modules'
-          )
-        )
-        return ''
-      }
-
       if (query.inline != null || query.module != null) {
         const rspackVersion = context._compiler?.webpack.rspackVersion
         if (
@@ -96,6 +94,7 @@ export const pitch = function () {
 
       return
     }
+
     const lang = (query.lang as string) || 'css'
     const ext = query.module ? `module.${lang}` : lang
     const cssLoaderIndex = loaders.findIndex(isCSSLoader)
@@ -115,6 +114,10 @@ export const pitch = function () {
       )
     }
 
+    if (!loadersChanged) {
+      return
+    }
+
     return genProxyModule(
       loaders,
       context,
@@ -123,20 +126,53 @@ export const pitch = function () {
     )
   }
 
+  if (query.type === `template`) {
+    // Pre-processed templates (e.g. lang="pug") first match user pre-processor
+    // rules via `.<lang>`, then hop to `.(js|ts)` with `__vue_compiled` so
+    // templateLoader runs before user JS/TS rules and post loaders.
+    if (query.lang && !('__vue_compiled' in query)) {
+      const preLoaders = normalizeLoaders(
+        context.loaders.slice(context.loaderIndex + 1),
+        isInlineBlock
+      )
+      const nextLang = query.ts ? 'ts' : 'js'
+      const nextQuery = `${context.resourceQuery}&__vue_compiled`
+      const loaderStrings = preLoaders.map((loader) =>
+        typeof loader === 'string' ? loader : loader.request
+      )
+      const resource = context.resourcePath + nextQuery
+      const request = stringifyRequest(
+        context,
+        [
+          context.resourcePath,
+          `.${nextLang}`,
+          nextQuery,
+          '!=!',
+          [...loaderStrings, resource].join('!'),
+        ].join('')
+      )
+      return `export * from ${request}`
+    }
+
+    if (!loadersChanged) {
+      return
+    }
+
+    return genProxyModule(loaders, context, false, query.ts ? 'ts' : 'js')
+  }
+
   // if a custom block has no other matching loader other than vue-loader itself
   // or cache-loader, we should ignore it
   if (query.type === `custom` && shouldIgnoreCustomBlock(loaders)) {
     return ``
   }
 
-  // Rewrite request. Technically this should only be done when we have deduped
-  // loaders. But somehow this is required for block source maps to work.
-  return genProxyModule(
-    loaders,
-    context,
-    query.type !== 'template',
-    query.ts ? 'ts' : (query.lang as string)
-  )
+  if (!loadersChanged) {
+    return
+  }
+
+  // Rewrite request only when loaders changed (e.g. deduped or eslint-loader stripped).
+  return genProxyModule(loaders, context, true, (query.lang as string) || 'js')
 }
 
 function genProxyModule(
@@ -160,9 +196,6 @@ function genRequest(
   lang: string,
   context: LoaderContext<VueLoaderOptions>
 ) {
-  const options = (getOptions(context) || {}) as VueLoaderOptions
-  const enableInlineMatchResource = options.experimentalInlineMatchResource
-
   const loaderStrings = loaders.map((loader) => {
     return typeof loader === 'string' ? loader : loader.request
   })
@@ -172,20 +205,16 @@ function genRequest(
     [...loaderStrings, resource].join('!'),
   ].join('')
 
-  if (enableInlineMatchResource) {
-    return stringifyRequest(
-      context,
-      [
-        context.resourcePath,
-        lang ? `.${lang}` : '',
-        context.resourceQuery,
-        '!=!',
-        inlineLoaderRequest,
-      ].join('')
-    )
-  }
-
-  return stringifyRequest(context, inlineLoaderRequest)
+  return stringifyRequest(
+    context,
+    [
+      context.resourcePath,
+      lang ? `.${lang}` : '',
+      context.resourceQuery,
+      '!=!',
+      inlineLoaderRequest,
+    ].join('')
+  )
 }
 
 function shouldIgnoreCustomBlock(loaders: Loader[]) {
