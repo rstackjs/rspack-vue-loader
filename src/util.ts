@@ -196,9 +196,12 @@ export function genMatchResource(
       .map((obj) => obj.request)
     loaders.push(...currentRequest)
   }
-  const loaderString = loaders.join('!')
-
-  return `${resourcePath}${lang ? `.${lang}` : ''}${resourceQuery}!=!${
-    loaderString ? `${loaderString}!` : ''
-  }${resourcePath}${resourceQuery}`
+  const resource = `${resourcePath}${resourceQuery}`
+  return [
+    resourcePath,
+    lang ? `.${lang}` : '',
+    resourceQuery,
+    '!=!',
+    [...loaders, resource].join('!'),
+  ].join('')
 }
