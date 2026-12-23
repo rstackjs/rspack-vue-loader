@@ -198,6 +198,30 @@ test('use with postLoader', async () => {
   assertComponent(Object.assign({ expectedMsg: 'Changed!' }, result))
 })
 
+test('rule.as skips later extension-based loaders for raw imports', async () => {
+  const { exports } = await mockBundleAndRun({
+    entry: './test/fixtures/script-import.js?raw',
+    output: { library: { type: 'window', name: 'exports' } },
+    module: {
+      rules: [
+        {
+          test: /\.js$/,
+          oneOf: [
+            {
+              resourceQuery: /^\?raw$/,
+              type: 'asset/source',
+              as: '[resource-path].raw',
+            },
+          ],
+        },
+        { test: /\.js$/, loader: require.resolve('./mock-loaders/js') },
+      ],
+    },
+  })
+
+  expect(exports).toContain('Hello from Component A!')
+})
+
 test('rules with phase', async () => {
   const result = await mockBundleAndRun({
     entry: 'basic.vue',
