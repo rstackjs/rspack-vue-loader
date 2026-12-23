@@ -55,7 +55,8 @@ interface RuleCondition {
 }
 
 interface BasicEffect {
-  type: 'type' | 'sideEffects' | 'parser' | 'resolve' | 'extractSourceMap'
+  type:
+    'type' | 'as' | 'sideEffects' | 'parser' | 'resolve' | 'extractSourceMap'
   value: any
 }
 
@@ -88,6 +89,7 @@ const ruleSetCompiler = new RuleSetCompiler([
   new BasicMatcherRulePlugin('phase'),
   ...objectMatcherRulePlugins,
   new BasicEffectRulePlugin('type'),
+  new BasicEffectRulePlugin('as'),
   new BasicEffectRulePlugin('sideEffects'),
   new BasicEffectRulePlugin('parser'),
   new BasicEffectRulePlugin('resolve'),
