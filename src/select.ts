@@ -70,12 +70,22 @@ export function selectBlock(
   }
 
   // script
-  if (query.type === `script`) {
-    const script = resolveScript(descriptor, scopeId, options, loaderContext)!
+  const scriptOnly = query.type === 'script-only'
+  if (query.type === 'script' || scriptOnly) {
+    if (scriptOnly && (!descriptor.script || descriptor.script.src)) {
+      return loaderContext.callback(
+        new Error(
+          'type=script-only requires an inline <script> block without setup.'
+        )
+      )
+    }
+    const script = scriptOnly
+      ? descriptor.script!
+      : resolveScript(descriptor, scopeId, options, loaderContext)!
     if (appendExtension) {
       loaderContext.resourcePath += '.' + (script.lang || 'js')
     }
-    const cacheKey = `${filename}:script`
+    const cacheKey = `${filename}:${query.type}`
     const map = isHMR
       ? getCachedMapOrUpdate(scriptCache, cacheKey, script.content, script.map)
       : script.map
