@@ -104,28 +104,25 @@ The SWC rule above handles TypeScript without JSX. Vue JSX/TSX needs a Vue-compa
 
 ### Import the normal script separately
 
-Use `?vue&type=script-only` to import the inline `<script>` block as a standalone module. This lets a router read metadata before loading the page component.
+Use `?vue&type=script-only` to import the inline `<script>` block as a standalone module. In this example, the app's router starts fetching a product while the page chunk loads. In setup, `useLoaderData` reads the result using the loader key and the current product ID.
 
 ```vue
-<!-- Page.vue -->
+<!-- ProductPage.vue -->
 <script lang="ts">
-export const title: string = 'Settings'
+import { fetchProduct } from './api'
+export const dataLoader = { key: 'product', load: fetchProduct }
 </script>
 
 <script setup lang="ts">
-import SettingsForm from './SettingsForm.vue'
+import { useLoaderData } from './router'
+const product = useLoaderData(dataLoader)
 </script>
-
-<template>
-  <h1>{{ title }}</h1>
-  <SettingsForm />
-</template>
 ```
 
 ```js
-import { title } from './Page.vue?vue&type=script-only&lang=ts'
+import { dataLoader } from './ProductPage.vue?vue&type=script-only&lang=ts'
 
-const route = { title, component: () => import('./Page.vue') }
+const route = { dataLoader, component: () => import('./ProductPage.vue') }
 ```
 
 Include `lang=ts` to apply the TypeScript rule above. The request keeps the block's own exports and imports. It skips `<script setup>`, the template, and styles. An SFC with only `<script setup>` or an external `<script src>` has no inline normal script and produces a build error.
