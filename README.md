@@ -102,6 +102,33 @@ TypeScript must be available to resolve types imported by SFC macros. SWC only t
 
 The SWC rule above handles TypeScript without JSX. Vue JSX/TSX needs a Vue-compatible JSX transform in addition to TypeScript parsing.
 
+### Import the normal script separately
+
+Use `?vue&type=script-only` to import the inline `<script>` block as a standalone module. In this example, the app's router starts fetching a product while the page chunk loads. In setup, `useLoaderData` reads the result using the loader key and the current product ID.
+
+```vue
+<!-- ProductPage.vue -->
+<script lang="ts">
+import { fetchProduct } from './api'
+export const dataLoader = { key: 'product', load: fetchProduct }
+</script>
+
+<script setup lang="ts">
+import { useLoaderData } from './router'
+const product = useLoaderData(dataLoader)
+</script>
+```
+
+```js
+import { dataLoader } from './ProductPage.vue?vue&type=script-only&lang=ts'
+
+const route = { dataLoader, component: () => import('./ProductPage.vue') }
+```
+
+Include `lang=ts` to apply the TypeScript rule above. The request keeps the block's own exports and imports. It skips `<script setup>`, the template, and styles. An SFC with only `<script setup>` or an external `<script src>` has no inline normal script and produces a build error.
+
+The full component still compiles both scripts together. Importing both forms can run top-level code twice, so keep shared state and side effects in separate modules.
+
 ### Sass
 
 For projects using `sass` and `sass-loader`, add this rule to `module.rules`:

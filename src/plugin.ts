@@ -220,7 +220,9 @@ class VueLoaderPlugin {
           return false
         }
         const parsed = qs.parse(query.slice(1))
-        return parsed.vue != null
+        // Standalone scripts pass through the language loaders directly.
+        // The pitcher proxy would require a default export.
+        return parsed.vue != null && parsed.type !== 'script-only'
       },
       options: vueLoaderOptions,
     }
